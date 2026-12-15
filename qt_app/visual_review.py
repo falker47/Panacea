@@ -15,6 +15,12 @@ def items(root):
         yield from items(child)
 
 
+def loading_features(root):
+    """Names of optional feature slots still compiling; they finish after the page is ready."""
+    return sorted(item.objectName() for item in items(root)
+                  if item.objectName().startswith("feature_") and item.property("loading"))
+
+
 def source_digest(root: Path) -> str:
     digest = hashlib.sha256()
     sources = [root / "Main.qml", *sorted((root / "qml").rglob("*.qml")),

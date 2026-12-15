@@ -37,7 +37,7 @@ def exercise(case, language):
     from qt_app.settings import AppSettings
     from qt_app.update_bridge import UpdateBridge
     from qt_app.update_flow import production_identity
-    from qt_app.visual_review import inspect_window, items
+    from qt_app.visual_review import inspect_window, items, loading_features
 
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication([])
@@ -93,8 +93,9 @@ def exercise(case, language):
 
     def page_ready(section):
         page = find("page_" + section)
+        # Optional features load after the page and push later rows down: wait for them too.
         return (window.property("section") == section and page is not None and page.property("ready")
-                and page.width() > 1 and page.height() > 1)
+                and page.width() > 1 and page.height() > 1 and not loading_features(window.contentItem()))
 
     def go(section):
         click(find("nav_" + section))

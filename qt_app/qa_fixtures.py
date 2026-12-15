@@ -11,7 +11,7 @@ from PySide6.QtCore import QTimer
 
 from qt_app.catalog import SECTIONS
 from qt_app.maintenance import MaintenanceService
-from qt_app.visual_review import inspect_window, items, source_digest
+from qt_app.visual_review import inspect_window, items, loading_features, source_digest
 
 
 class VisualMaintenance:
@@ -204,8 +204,7 @@ def run_smoke(app, window, args, section, language, warnings, app_id, trace):
                         if item.metaObject().indexOfProperty("expanded") >= 0:
                             item.setProperty("expanded", True)
                 # Optional features compile asynchronously after the page itself is ready.
-                loading = sorted(item.objectName() for item in items(window.contentItem())
-                                 if item.objectName().startswith("feature_") and item.property("loading"))
+                loading = loading_features(window.contentItem())
                 if loading:
                     pending["previous"] = None
                     retry(f"Features did not load on {selected}: {', '.join(loading)}")

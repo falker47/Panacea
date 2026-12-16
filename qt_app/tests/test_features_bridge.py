@@ -1,3 +1,6 @@
+from pathlib import Path
+import subprocess
+import sys
 import threading
 import time
 from types import SimpleNamespace
@@ -7,6 +10,32 @@ from PySide6.QtCore import QCoreApplication, QObject, Signal
 
 from qt_app.bridges.features_bridge import StorageService, create
 from qt_app.maintenance import MaintenanceService
+
+ROOT = Path(__file__).resolve().parents[2]
+# Destroy services while their scans run: half right after cancel(), while the scan thread is letting go of the
+# cancel event, and half without cancel(). Print how many scans saw the cancel.
+DESTROY_DURING_SCAN = """
+import threading, time
+from types import SimpleNamespace
+from PySide6.QtCore import QCoreApplication
+from qt_app.bridges.features_bridge import StorageService
+from qt_app.tests.test_features_bridge import fixture_context
+app = QCoreApplication([])
+cancelled, entered = [], threading.Semaphore(0)
+def scan(selection, *, cancel, progress, refresh):
+    entered.release()
+    cancelled.append(cancel.wait(4))
+for i in range(500):
+    service = StorageService(fixture_context(), scanner=SimpleNamespace(scan=scan))
+    service.scan("profile", True)
+    assert entered.acquire(timeout=2), "scan did not start"
+    if i % 2:
+        service.cancel()
+    del service
+while len(cancelled) < 500:
+    time.sleep(0.01)
+print(sum(cancelled))
+"""
 
 
 class Signals(QObject):
@@ -102,3 +131,10 @@ class FeaturesBridgeTests(unittest.TestCase):
         self.assertEqual(worker.visited, 137)
         worker.openItem("anything")
         self.assertFalse(worker.openError)
+
+    def test_destroying_the_service_mid_scan_cancels_it_without_crashing(self):
+        # A crash here kills the interpreter, so the race runs in a child process.
+        result = subprocess.run([sys.executable, "-c", DESTROY_DURING_SCAN], cwd=ROOT, capture_output=True, text=True,
+                                timeout=120)
+        self.assertEqual(result.returncode, 0, result.stderr[-3000:])
+        self.assertEqual(result.stdout.split(), ["500"])

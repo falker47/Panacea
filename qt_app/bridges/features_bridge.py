@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from queue import Empty, SimpleQueue
 import threading
+import weakref
 
 from PySide6.QtCore import QCoreApplication, QObject, Property, QTimer, Signal, Slot
 
@@ -109,7 +110,8 @@ class StorageService(QObject):
         app = QCoreApplication.instance()
         if app:
             app.aboutToQuit.connect(self.cancel)
-        self.destroyed.connect(self._cancel.set)
+        # Not via `destroyed`: Qt emits it after the wrapper released the event, racing the scan thread (access violation).
+        weakref.finalize(self, self._cancel.set)
 
     @Property("QVariantList", notify=changed)
     def drives(self):
